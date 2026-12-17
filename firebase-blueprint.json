@@ -1,0 +1,155 @@
+{
+  "entities": {
+    "UserPrivateProfile": {
+      "title": "UserPrivateProfile",
+      "description": "Private user settings, verified phone/OTP metadata, and privacy preferences isolated under users/{userId}",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID" },
+        "email": { "type": "string", "description": "Authenticated email address" },
+        "phoneNumber": { "type": "string", "description": "Verified mobile number in E.164 format" },
+        "phoneVerified": { "type": "boolean", "description": "Whether mobile OTP verification succeeded" },
+        "totpEnabled": { "type": "boolean", "description": "Whether 2FA authenticator OTP is enabled" },
+        "readReceiptsEnabled": { "type": "boolean", "description": "Send read receipts" },
+        "onlineStatusVisible": { "type": "boolean", "description": "Share online presence" },
+        "screenShieldEnabled": { "type": "boolean", "description": "FLAG_SECURE screen protection" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["userId", "phoneVerified", "totpEnabled", "readReceiptsEnabled", "onlineStatusVisible", "screenShieldEnabled", "createdAt", "updatedAt"]
+    },
+    "DirectoryEntry": {
+      "title": "DirectoryEntry",
+      "description": "Public E2EE key bundle and privacy-safe lookup hash without raw PII",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "displayName": { "type": "string" },
+        "lookupCode": { "type": "string" },
+        "emailHash": { "type": "string" },
+        "publicKeyB64": { "type": "string" },
+        "keyFingerprint": { "type": "string" },
+        "allowUnknownSenders": { "type": "boolean" },
+        "lastActiveHint": { "type": "string", "enum": ["HIDDEN", "RECENT"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "displayName", "lookupCode", "emailHash", "publicKeyB64", "keyFingerprint", "allowUnknownSenders", "lastActiveHint", "createdAt", "updatedAt"]
+    },
+    "LookupIndex": {
+      "title": "LookupIndex",
+      "description": "Single-document lookup record keyed by email SHA-256 hash or Aegis lookup code",
+      "type": "object",
+      "properties": {
+        "targetUid": { "type": "string" },
+        "displayName": { "type": "string" },
+        "publicKeyB64": { "type": "string" },
+        "keyFingerprint": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["targetUid", "displayName", "publicKeyB64", "keyFingerprint", "createdAt", "updatedAt"]
+    },
+    "VaultBackup": {
+      "title": "VaultBackup",
+      "description": "Zero-knowledge passphrase-encrypted E2EE private key and firewall rule cloud backup",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "encryptedPrivateKeyB64": { "type": "string" },
+        "saltB64": { "type": "string" },
+        "ivB64": { "type": "string" },
+        "iterations": { "type": "integer" },
+        "keyFingerprint": { "type": "string" },
+        "firewallRulesCipherB64": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "encryptedPrivateKeyB64", "saltB64", "ivB64", "iterations", "keyFingerprint", "createdAt", "updatedAt"]
+    },
+    "TrustedContact": {
+      "title": "TrustedContact",
+      "description": "Per-user contact trust, firewall block/quarantine status, and disappearing timer",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "peerUid": { "type": "string" },
+        "peerDisplayName": { "type": "string" },
+        "peerLookupCode": { "type": "string" },
+        "peerPublicKeyB64": { "type": "string" },
+        "peerKeyFingerprint": { "type": "string" },
+        "trustStatus": { "type": "string", "enum": ["TRUSTED", "VERIFIED", "BLOCKED", "QUARANTINED"] },
+        "disappearingSeconds": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "peerUid", "peerDisplayName", "peerLookupCode", "peerPublicKeyB64", "peerKeyFingerprint", "trustStatus", "disappearingSeconds", "createdAt", "updatedAt"]
+    },
+    "Conversation": {
+      "title": "Conversation",
+      "description": "Encrypted conversation metadata with participant UIDs and ciphertext preview only",
+      "type": "object",
+      "properties": {
+        "participantUids": { "type": "array" },
+        "createdBy": { "type": "string" },
+        "lastCiphertext": { "type": "string" },
+        "lastIv": { "type": "string" },
+        "lastSenderId": { "type": "string" },
+        "lastMessageType": { "type": "string", "enum": ["TEXT", "IMAGE", "SYSTEM"] },
+        "disappearingSeconds": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["participantUids", "createdBy", "lastCiphertext", "lastIv", "lastSenderId", "lastMessageType", "disappearingSeconds", "createdAt", "updatedAt"]
+    },
+    "EncryptedMessage": {
+      "title": "EncryptedMessage",
+      "description": "End-to-end encrypted message payload stored in Firestore without plaintext",
+      "type": "object",
+      "properties": {
+        "conversationId": { "type": "string" },
+        "senderId": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "ciphertext": { "type": "string" },
+        "iv": { "type": "string" },
+        "msgType": { "type": "string", "enum": ["TEXT", "IMAGE", "SYSTEM"] },
+        "senderFingerprint": { "type": "string" },
+        "replyToId": { "type": "string" },
+        "expiresAtEpochMs": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["conversationId", "senderId", "memberUids", "ciphertext", "iv", "msgType", "senderFingerprint", "expiresAtEpochMs", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserPrivateProfile" },
+      "description": "Private user security profile and PII"
+    },
+    "/users/{userId}/vault/{vaultId}": {
+      "schema": { "$ref": "#/entities/VaultBackup" },
+      "description": "Passphrase-encrypted E2EE private key cloud backup"
+    },
+    "/users/{userId}/contacts/{contactId}": {
+      "schema": { "$ref": "#/entities/TrustedContact" },
+      "description": "Per-user contacts and firewall trust/blocklist"
+    },
+    "/directory/{userId}": {
+      "schema": { "$ref": "#/entities/DirectoryEntry" },
+      "description": "Public E2EE key bundle"
+    },
+    "/lookup/{lookupId}": {
+      "schema": { "$ref": "#/entities/LookupIndex" },
+      "description": "Single-document contact lookup by email hash or Aegis code"
+    },
+    "/conversations/{conversationId}": {
+      "schema": { "$ref": "#/entities/Conversation" },
+      "description": "Encrypted conversation headers"
+    },
+    "/conversations/{conversationId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/EncryptedMessage" },
+      "description": "End-to-end encrypted message payloads"
+    }
+  }
+}

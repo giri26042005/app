@@ -1,0 +1,6 @@
+{
+  "name": "Aegis Chat",
+  "description": "End-to-end encrypted private messaging app with an on-device privacy firewall, mobile OTP & Google security verification, disappearing messages, and encrypted cloud sync.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

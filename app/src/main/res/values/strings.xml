@@ -1,0 +1,15 @@
+<resources>
+    <string name="app_name">Aegis Chat</string>
+    <string name="tagline">End-to-end encrypted messaging &amp; privacy firewall</string>
+    <string name="sign_in_with_google">Sign in with Google</string>
+    <string name="nav_chats">Chats</string>
+    <string name="nav_firewall">Firewall</string>
+    <string name="nav_vault">Cloud Vault</string>
+    <string name="nav_privacy">Privacy &amp; OTP</string>
+    <string name="cd_app_shield">Aegis Chat Security Shield</string>
+    <string name="cd_vault_hero">Encrypted vault network graphic</string>
+    <string name="cd_back">Navigate back</string>
+    <string name="cd_send_encrypted">Send encrypted message</string>
+    <string name="cd_attach_image">Attach encrypted image</string>
+    <string name="cd_verify_keys">Inspect E2EE safety numbers</string>
+</resources>

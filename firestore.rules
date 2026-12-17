@@ -1,0 +1,306 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- GLOBAL HARDENED PRIMITIVES ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTimestampsCreate(data) {
+      return data.createdAt is timestamp &&
+             data.createdAt <= request.time &&
+             data.updatedAt is timestamp &&
+             data.updatedAt <= request.time;
+    }
+
+    function isValidTimestampUpdate(data) {
+      return data.createdAt == existing().createdAt &&
+             data.updatedAt is timestamp &&
+             data.updatedAt <= request.time;
+    }
+
+    // --- VALIDATION BLUEPRINTS ---
+
+    function isValidUserPrivateProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             (!('email' in data) || (data.email is string && data.email.size() <= 256)) &&
+             (!('phoneNumber' in data) || (data.phoneNumber is string && data.phoneNumber.size() <= 32)) &&
+             data.phoneVerified is bool &&
+             data.totpEnabled is bool &&
+             data.readReceiptsEnabled is bool &&
+             data.onlineStatusVisible is bool &&
+             data.screenShieldEnabled is bool;
+    }
+
+    function isValidVaultBackup(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.encryptedPrivateKeyB64 is string && data.encryptedPrivateKeyB64.size() >= 16 && data.encryptedPrivateKeyB64.size() <= 4096 &&
+             data.saltB64 is string && data.saltB64.size() >= 8 && data.saltB64.size() <= 128 &&
+             data.ivB64 is string && data.ivB64.size() >= 8 && data.ivB64.size() <= 128 &&
+             data.iterations is int && data.iterations >= 50000 && data.iterations <= 500000 &&
+             data.keyFingerprint is string && data.keyFingerprint.size() >= 16 && data.keyFingerprint.size() <= 128 &&
+             (!('firewallRulesCipherB64' in data) || (data.firewallRulesCipherB64 is string && data.firewallRulesCipherB64.size() <= 16384));
+    }
+
+    function isValidTrustedContact(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.peerUid is string && data.peerUid.size() >= 1 && data.peerUid.size() <= 128 &&
+             data.peerDisplayName is string && data.peerDisplayName.size() >= 1 && data.peerDisplayName.size() <= 64 &&
+             data.peerLookupCode is string && data.peerLookupCode.size() >= 4 && data.peerLookupCode.size() <= 64 &&
+             data.peerPublicKeyB64 is string && data.peerPublicKeyB64.size() >= 32 && data.peerPublicKeyB64.size() <= 1024 &&
+             data.peerKeyFingerprint is string && data.peerKeyFingerprint.size() >= 16 && data.peerKeyFingerprint.size() <= 128 &&
+             data.trustStatus in ['TRUSTED', 'VERIFIED', 'BLOCKED', 'QUARANTINED'] &&
+             data.disappearingSeconds is int && data.disappearingSeconds >= 0 && data.disappearingSeconds <= 2592000;
+    }
+
+    function isValidDirectoryEntry(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 64 &&
+             data.lookupCode is string && data.lookupCode.size() >= 4 && data.lookupCode.size() <= 64 &&
+             data.emailHash is string && data.emailHash.size() >= 16 && data.emailHash.size() <= 128 &&
+             data.publicKeyB64 is string && data.publicKeyB64.size() >= 32 && data.publicKeyB64.size() <= 1024 &&
+             data.keyFingerprint is string && data.keyFingerprint.size() >= 16 && data.keyFingerprint.size() <= 128 &&
+             data.allowUnknownSenders is bool &&
+             data.lastActiveHint in ['HIDDEN', 'RECENT'];
+    }
+
+    function isValidLookupIndex(data) {
+      return data.targetUid is string && data.targetUid.size() >= 1 && data.targetUid.size() <= 128 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 64 &&
+             data.publicKeyB64 is string && data.publicKeyB64.size() >= 32 && data.publicKeyB64.size() <= 1024 &&
+             data.keyFingerprint is string && data.keyFingerprint.size() >= 16 && data.keyFingerprint.size() <= 128;
+    }
+
+    function isValidConversation(data) {
+      return data.participantUids is list &&
+             data.participantUids.size() >= 1 &&
+             data.participantUids.size() <= 2 &&
+             data.participantUids[0] is string &&
+             (data.participantUids.size() == 1 || data.participantUids[1] is string) &&
+             data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128 &&
+             data.lastCiphertext is string && data.lastCiphertext.size() <= 4096 &&
+             data.lastIv is string && data.lastIv.size() <= 128 &&
+             data.lastSenderId is string && data.lastSenderId.size() <= 128 &&
+             data.lastMessageType in ['TEXT', 'IMAGE', 'SYSTEM'] &&
+             data.disappearingSeconds is int && data.disappearingSeconds >= 0 && data.disappearingSeconds <= 2592000;
+    }
+
+    function isValidEncryptedMessage(data, conversationId) {
+      return data.conversationId is string && data.conversationId == conversationId &&
+             data.senderId is string && data.senderId.size() >= 1 && data.senderId.size() <= 128 &&
+             data.memberUids is list &&
+             data.memberUids.size() >= 1 &&
+             data.memberUids.size() <= 2 &&
+             data.memberUids[0] is string &&
+             (data.memberUids.size() == 1 || data.memberUids[1] is string) &&
+             data.ciphertext is string && data.ciphertext.size() >= 1 && data.ciphertext.size() <= 260000 &&
+             data.iv is string && data.iv.size() >= 8 && data.iv.size() <= 64 &&
+             data.msgType in ['TEXT', 'IMAGE', 'SYSTEM'] &&
+             data.senderFingerprint is string && data.senderFingerprint.size() >= 16 && data.senderFingerprint.size() <= 128 &&
+             (!('replyToId' in data) || (data.replyToId is string && data.replyToId.size() <= 128)) &&
+             data.expiresAtEpochMs is int && data.expiresAtEpochMs >= 0;
+    }
+
+    // --- 1. PRIVATE USER PROFILE & PII ISOLATION ---
+    match /users/{userId} {
+      allow get, list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'phoneVerified', 'totpEnabled', 'readReceiptsEnabled', 'onlineStatusVisible', 'screenShieldEnabled', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'email', 'phoneNumber', 'phoneVerified', 'totpEnabled', 'readReceiptsEnabled', 'onlineStatusVisible', 'screenShieldEnabled', 'createdAt', 'updatedAt']) &&
+                       isValidTimestampsCreate(incoming()) &&
+                       isValidUserPrivateProfile(incoming());
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserPrivateProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       isValidTimestampUpdate(incoming()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['email', 'phoneNumber', 'phoneVerified', 'totpEnabled', 'readReceiptsEnabled', 'onlineStatusVisible', 'screenShieldEnabled', 'updatedAt']);
+
+      allow delete: if isOwner(userId);
+
+      // --- 2. ZERO-KNOWLEDGE ENCRYPTED CLOUD VAULT BACKUP ---
+      match /vault/{vaultId} {
+        allow get: if isOwner(userId) && isValidId(vaultId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(vaultId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll(['userId', 'encryptedPrivateKeyB64', 'saltB64', 'ivB64', 'iterations', 'keyFingerprint', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'encryptedPrivateKeyB64', 'saltB64', 'ivB64', 'iterations', 'keyFingerprint', 'firewallRulesCipherB64', 'createdAt', 'updatedAt']) &&
+                         isValidTimestampsCreate(incoming()) &&
+                         isValidVaultBackup(incoming());
+
+        allow update: if isOwner(userId) &&
+                         isValidId(vaultId) &&
+                         isValidVaultBackup(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         isValidTimestampUpdate(incoming()) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['encryptedPrivateKeyB64', 'saltB64', 'ivB64', 'iterations', 'keyFingerprint', 'firewallRulesCipherB64', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(vaultId);
+      }
+
+      // --- 3. TRUSTED CONTACTS & FIREWALL LIST ---
+      match /contacts/{contactId} {
+        allow get: if isOwner(userId) && isValidId(contactId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(contactId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll(['userId', 'peerUid', 'peerDisplayName', 'peerLookupCode', 'peerPublicKeyB64', 'peerKeyFingerprint', 'trustStatus', 'disappearingSeconds', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'peerUid', 'peerDisplayName', 'peerLookupCode', 'peerPublicKeyB64', 'peerKeyFingerprint', 'trustStatus', 'disappearingSeconds', 'createdAt', 'updatedAt']) &&
+                         isValidTimestampsCreate(incoming()) &&
+                         isValidTrustedContact(incoming());
+
+        allow update: if isOwner(userId) &&
+                         isValidId(contactId) &&
+                         isValidTrustedContact(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().peerUid == existing().peerUid &&
+                         isValidTimestampUpdate(incoming()) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['peerDisplayName', 'peerLookupCode', 'peerPublicKeyB64', 'peerKeyFingerprint', 'trustStatus', 'disappearingSeconds', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(contactId);
+      }
+    }
+
+    // --- 4. PUBLIC E2EE KEY DIRECTORY (ZERO PII) ---
+    match /directory/{userId} {
+      allow get: if isSignedIn() && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'lookupCode', 'emailHash', 'publicKeyB64', 'keyFingerprint', 'allowUnknownSenders', 'lastActiveHint', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'lookupCode', 'emailHash', 'publicKeyB64', 'keyFingerprint', 'allowUnknownSenders', 'lastActiveHint', 'createdAt', 'updatedAt']) &&
+                       isValidTimestampsCreate(incoming()) &&
+                       isValidDirectoryEntry(incoming());
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidDirectoryEntry(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       isValidTimestampUpdate(incoming()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'lookupCode', 'emailHash', 'publicKeyB64', 'keyFingerprint', 'allowUnknownSenders', 'lastActiveHint', 'updatedAt']);
+
+      allow delete: if isOwner(userId);
+    }
+
+    // --- 5. EXACT-MATCH CONTACT LOOKUP INDEX ---
+    match /lookup/{lookupId} {
+      allow get: if isSignedIn() && isValidId(lookupId);
+      allow list: if false;
+
+      allow create: if isSignedIn() &&
+                       isValidId(lookupId) &&
+                       incoming().targetUid == request.auth.uid &&
+                       incoming().keys().hasAll(['targetUid', 'displayName', 'publicKeyB64', 'keyFingerprint', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['targetUid', 'displayName', 'publicKeyB64', 'keyFingerprint', 'createdAt', 'updatedAt']) &&
+                       isValidTimestampsCreate(incoming()) &&
+                       isValidLookupIndex(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(lookupId) &&
+                       existing().targetUid == request.auth.uid &&
+                       incoming().targetUid == existing().targetUid &&
+                       isValidLookupIndex(incoming()) &&
+                       isValidTimestampUpdate(incoming()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'publicKeyB64', 'keyFingerprint', 'updatedAt']);
+
+      allow delete: if isSignedIn() && isValidId(lookupId) && existing().targetUid == request.auth.uid;
+    }
+
+    // --- 6. ENCRYPTED CONVERSATIONS ---
+    match /conversations/{conversationId} {
+      allow get: if isSignedIn() &&
+                    isValidId(conversationId) &&
+                    (resource == null || request.auth.uid in existing().participantUids);
+
+      allow list: if isSignedIn() &&
+                     request.auth.uid in existing().participantUids;
+
+      allow create: if isSignedIn() &&
+                       isValidId(conversationId) &&
+                       request.auth.uid in incoming().participantUids &&
+                       incoming().createdBy == request.auth.uid &&
+                       incoming().keys().hasAll(['participantUids', 'createdBy', 'lastCiphertext', 'lastIv', 'lastSenderId', 'lastMessageType', 'disappearingSeconds', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['participantUids', 'createdBy', 'lastCiphertext', 'lastIv', 'lastSenderId', 'lastMessageType', 'disappearingSeconds', 'createdAt', 'updatedAt']) &&
+                       isValidTimestampsCreate(incoming()) &&
+                       isValidConversation(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(conversationId) &&
+                       request.auth.uid in existing().participantUids &&
+                       isValidConversation(incoming()) &&
+                       incoming().participantUids == existing().participantUids &&
+                       incoming().createdBy == existing().createdBy &&
+                       isValidTimestampUpdate(incoming()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['lastCiphertext', 'lastIv', 'lastSenderId', 'lastMessageType', 'disappearingSeconds', 'updatedAt']);
+
+      allow delete: if isSignedIn() &&
+                       isValidId(conversationId) &&
+                       request.auth.uid in existing().participantUids;
+
+      // --- 7. END-TO-END ENCRYPTED MESSAGES ---
+      match /messages/{messageId} {
+        allow get: if isSignedIn() &&
+                      isValidId(conversationId) &&
+                      isValidId(messageId) &&
+                      request.auth.uid in existing().memberUids;
+
+        allow list: if isSignedIn() &&
+                       request.auth.uid in existing().memberUids;
+
+        allow create: if isSignedIn() &&
+                         isValidId(conversationId) &&
+                         isValidId(messageId) &&
+                         incoming().senderId == request.auth.uid &&
+                         request.auth.uid in incoming().memberUids &&
+                         incoming().keys().hasAll(['conversationId', 'senderId', 'memberUids', 'ciphertext', 'iv', 'msgType', 'senderFingerprint', 'expiresAtEpochMs', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['conversationId', 'senderId', 'memberUids', 'ciphertext', 'iv', 'msgType', 'senderFingerprint', 'replyToId', 'expiresAtEpochMs', 'createdAt', 'updatedAt']) &&
+                         isValidTimestampsCreate(incoming()) &&
+                         isValidEncryptedMessage(incoming(), conversationId) &&
+                         exists(/databases/$(database)/documents/conversations/$(conversationId)) &&
+                         request.auth.uid in get(/databases/$(database)/documents/conversations/$(conversationId)).data.participantUids &&
+                         incoming().memberUids == get(/databases/$(database)/documents/conversations/$(conversationId)).data.participantUids;
+
+        allow update: if false;
+
+        allow delete: if isSignedIn() &&
+                         isValidId(conversationId) &&
+                         isValidId(messageId) &&
+                         request.auth.uid in existing().memberUids &&
+                         (existing().senderId == request.auth.uid || existing().expiresAtEpochMs > 0);
+      }
+    }
+  }
+}
